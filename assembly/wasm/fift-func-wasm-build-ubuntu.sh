@@ -39,7 +39,7 @@ if [ ! -d "build" ]; then
   -DCMAKE_BUILD_TYPE=Release
 
   test $? -eq 0 || { echo "Can't configure TON build"; exit 1; }
-  ninja fift smc-envelope
+  ninja prepare_cross_compiling fift smc-envelope
   test $? -eq 0 || { echo "Can't compile fift "; exit 1; }
   rm -rf * .ninja* CMakeCache.txt
   cd ..
@@ -149,7 +149,7 @@ emcmake cmake -DUSE_EMSCRIPTEN=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_VERBOSE_MAK
 test $? -eq 0 || { echo "Can't configure TON with emmake "; exit 1; }
 cp -R ../crypto/smartcont ../crypto/fift/lib crypto
 
-emmake make -j$(nproc) funcfiftlib func fift tlbc emulator-emscripten
+emmake make -j$(nproc) funcfiftlib func fift tlbc emulator-emscripten tolkfiftlib_go
 
 test $? -eq 0 || { echo "Can't compile TON with emmake "; exit 1; }
 
@@ -162,6 +162,7 @@ if [ "$with_artifacts" = true ]; then
   cp build/crypto/fift* artifacts
   cp build/crypto/func* artifacts
   cp build/crypto/tlbc* artifacts
+  cp build/tolk/tolkfiftlib-go.wasm artifacts
   cp build/emulator/emulator-emscripten* artifacts
   cp -R crypto/smartcont artifacts
   cp -R crypto/fift/lib artifacts

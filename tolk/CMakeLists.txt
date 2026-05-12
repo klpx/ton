@@ -90,6 +90,31 @@ if (USE_EMSCRIPTEN)
           -flto
   )
   target_compile_options(tolkfiftlib PRIVATE -fexceptions -fno-stack-protector -flto)
+
+  add_executable(tolkfiftlib_go tolk-wasm.cpp ${TOLK_SOURCE})
+  target_include_directories(tolkfiftlib_go PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>)
+  target_link_libraries(tolkfiftlib_go PUBLIC fift-lib git)
+  target_compile_definitions(tolkfiftlib_go PRIVATE TOLK_WASM_GO_HOST_CALLBACK=1)
+  set_target_properties(tolkfiftlib_go PROPERTIES
+          OUTPUT_NAME tolkfiftlib-go
+          SUFFIX ".wasm"
+  )
+  target_link_options(tolkfiftlib_go PRIVATE
+          -sEXPORTED_FUNCTIONS=_tolk_compile,_tolk_version,_tolk_prime_debug_cp0,_malloc,_free
+          -sFILESYSTEM=0
+          -Oz
+          -sIGNORE_MISSING_MAIN=1
+          -sAUTO_NATIVE_LIBRARIES=0
+          -sDYNAMIC_EXECUTION=0
+          -sSTANDALONE_WASM=1
+          -Wl,--no-entry
+          -sTOTAL_STACK=131072
+          -sTOTAL_MEMORY=33554432
+          -sALLOW_MEMORY_GROWTH=1
+          -fexceptions
+          -flto
+  )
+  target_compile_options(tolkfiftlib_go PRIVATE -fexceptions -fno-stack-protector -flto)
 elseif (EMULATOR_STATIC)
   add_library(tolkfiftlib STATIC tolk-wasm.cpp ${TOLK_SOURCE})
   target_include_directories(tolkfiftlib PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>)

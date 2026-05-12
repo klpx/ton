@@ -33,6 +33,7 @@
 #include "fift/utils.h"
 #include "td/utils/Status.h"
 #include "vm/cp0.h"
+#include <cstdlib>
 #include <mutex>
 #include <sstream>
 
@@ -181,6 +182,33 @@ static td::Result<std::string> compile_internal(char *config_json) {
 /// callback_payload is an opaque pointer passed through from tolk_compile(), for caller-side identification.
 typedef void (*WasmFsReadCallback)(int kind, char const* data, char** destContents, char** destError, void* callback_payload);
 
+#ifdef TOLK_WASM_GO_HOST_CALLBACK
+extern "C" {
+#if defined(__wasm__)
+__attribute__((import_module("env"), import_name("tolk_host_read")))
+#endif
+void tolk_host_read(int kind, char const* data, char** destContents, char** destError, void* callback_payload);
+}
+
+static CompilerSettings::FsReadCallback wrap_go_read_callback() {
+  return [](CompilerSettings::FsReadCallbackKind kind, char const* data, void* callback_payload) -> td::Result<std::string> {
+    char* destContents = nullptr;
+    char* destError = nullptr;
+    tolk_host_read(static_cast<int>(kind), data, &destContents, &destError, callback_payload);
+    if (destContents) {
+      std::string contents(destContents);
+      std::free(destContents);
+      return contents;
+    }
+    if (destError) {
+      std::string error(destError);
+      std::free(destError);
+      return td::Status::Error(error);
+    }
+    return td::Status::Error("Invalid callback from wasm host");
+  };
+}
+#else
 static CompilerSettings::FsReadCallback wrap_wasm_read_callback(WasmFsReadCallback _readCallback) {
   return [_readCallback](CompilerSettings::FsReadCallbackKind kind, char const* data, void* callback_payload) -> td::Result<std::string> {
     char* destContents = nullptr;
@@ -197,6 +225,7 @@ static CompilerSettings::FsReadCallback wrap_wasm_read_callback(WasmFsReadCallba
     return td::Status::Error("Invalid callback from wasm");
   };
 }
+#endif
 
 extern "C" {
 
@@ -218,9 +247,15 @@ const char* tolk_prime_debug_cp0() {
   return nullptr;
 }
 
+#ifdef TOLK_WASM_GO_HOST_CALLBACK
+const char *tolk_compile(char *config_json, void* callback_payload) {
+  G_settings.read_callback = wrap_go_read_callback();
+  G_settings.callback_payload = callback_payload;
+#else
 const char *tolk_compile(char *config_json, WasmFsReadCallback callback, void* callback_payload) {
   G_settings.read_callback = wrap_wasm_read_callback(callback);
   G_settings.callback_payload = callback_payload;
+#endif
 
   td::Result<std::string> res = compile_internal(config_json);
 
